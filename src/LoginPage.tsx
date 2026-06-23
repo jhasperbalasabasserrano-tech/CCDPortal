@@ -15,7 +15,6 @@ import { useState, type FormEvent, type KeyboardEvent, type ReactNode, useRef, u
 import { Navigate, useNavigate } from 'react-router-dom';
 import ccdLogo from './assets/ccd-logo.png';
 import collegeGate from './assets/college-gate.jpg';
-import { roleMeta } from './portalData';
 import { useAuth } from './portalAuth';
 
 // Add once to index.html (or a global stylesheet) so the type system below renders correctly:
@@ -23,7 +22,6 @@ import { useAuth } from './portalAuth';
 // <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 const FONT_DISPLAY = "'Fraunces', Georgia, serif";
 const FONT_BODY = "'Inter', system-ui, -apple-system, sans-serif";
-const FONT_MONO = "'JetBrains Mono', 'SFMono-Regular', Menlo, monospace";
 
 type FieldErrors = { email?: string; password?: string };
 
@@ -41,11 +39,11 @@ function validate(emailValue: string, passwordValue: string): FieldErrors {
 }
 
 export function LoginPage() {
-  const { accounts, login, user } = useAuth();
+  const { login, user } = useAuth();
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState('maria.santos@student.edu');
-  const [password, setPassword] = useState('password123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
@@ -54,7 +52,6 @@ export function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [activeDemoLabel, setActiveDemoLabel] = useState<string | null>(null);
 
   const emailInputRef = useRef<HTMLInputElement>(null);
 
@@ -64,11 +61,10 @@ export function LoginPage() {
 
   if (user) return <Navigate to="/dashboard" replace />;
 
-  const performLogin = async (loginEmail: string, loginPassword: string, demoLabel?: string) => {
+  const performLogin = async (loginEmail: string, loginPassword: string) => {
     const errors = validate(loginEmail, loginPassword);
     setFieldErrors(errors);
     setFormError('');
-    setActiveDemoLabel(demoLabel ?? null);
 
     if (Object.keys(errors).length > 0) {
       return;
@@ -86,7 +82,7 @@ export function LoginPage() {
     if (success) {
       navigate('/dashboard');
     } else {
-      setFormError('Invalid credentials. Try one of the demo accounts below (password: password123).');
+      setFormError('Invalid credentials. Please check your email and password.');
       setIsLoading(false);
     }
   };
@@ -96,22 +92,9 @@ export function LoginPage() {
     performLogin(email, password);
   };
 
-  const handleDemoLogin = (demoEmail: string, demoLabel: string) => {
-    setEmail(demoEmail);
-    setPassword('password123');
-    performLogin(demoEmail, 'password123', demoLabel);
-  };
-
   const handleCapsLock = (event: KeyboardEvent<HTMLInputElement>) => {
     setCapsLockOn(event.getModifierState('CapsLock'));
   };
-
-  type Account = (typeof accounts)[number];
-  const groupedAccounts = accounts.reduce<Record<string, Account[]>>((acc, account) => {
-    if (!acc[account.role]) acc[account.role] = [];
-    acc[account.role].push(account);
-    return acc;
-  }, {});
 
   return (
     <main
@@ -363,7 +346,7 @@ export function LoginPage() {
               {isLoading ? (
                 <>
                   <Loader2 size={20} className="animate-spin" />
-                  {activeDemoLabel ? `Signing in as ${activeDemoLabel}...` : 'Signing in...'}
+                  Signing in...
                 </>
               ) : (
                 <>
@@ -373,51 +356,6 @@ export function LoginPage() {
               )}
             </button>
           </form>
-
-          {/* Demo Accounts */}
-          <div className="mt-10 border-t border-[#e7e1db] pt-8">
-            <p className="text-sm font-semibold uppercase tracking-widest text-slate-600">
-              Explore as a demo user{' '}
-              <span style={{ fontFamily: FONT_MONO }} className="text-[#1b5e3a]">
-                - password123
-              </span>
-            </p>
-            <p className="mt-1 text-xs text-slate-500">Pick a role below. We'll sign you in and skip the password.</p>
-
-            <div className="mt-4 space-y-5">
-              {Object.entries(groupedAccounts).map(([role, members]) => (
-                <div key={role}>
-                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-[.2em] text-slate-400">
-                    {roleMeta[role as keyof typeof roleMeta].label}
-                  </p>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {members.map((account) => (
-                      <button
-                        key={account.id}
-                        type="button"
-                        onClick={() => handleDemoLogin(account.email, roleMeta[account.role].label)}
-                        disabled={isLoading}
-                        aria-label={`Sign in as ${roleMeta[account.role].label} demo account, ${account.email}`}
-                        className="group relative rounded-lg border border-dashed border-transparent border-l-[3px] border-l-[#dcd3c2] bg-white py-4 pl-5 pr-4 text-left ring-1 ring-[#e6e0d8] transition-all hover:shadow-sm hover:ring-[#1b5e3a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b5e3a] active:scale-[0.985] disabled:opacity-60"
-                      >
-                        <span className="absolute -left-1.5 top-3 h-3 w-3 rounded-full bg-[#fbf8f2]" />
-                        <span className="absolute -left-1.5 bottom-3 h-3 w-3 rounded-full bg-[#fbf8f2]" />
-                        <span
-                          style={{ fontFamily: FONT_MONO }}
-                          className="absolute right-2 top-2 -rotate-[8deg] rounded-full border border-dashed border-[#e8a23d]/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-[#e8a23d]/80"
-                        >
-                          Demo
-                        </span>
-                        <span className="block truncate pr-10 font-medium text-slate-800 transition-colors group-hover:text-[#1b5e3a]">
-                          {account.email}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
       </section>
     </main>
