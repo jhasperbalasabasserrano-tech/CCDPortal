@@ -1,7 +1,7 @@
 import { BadgeCheck, Bell, Building2, CalendarClock, CheckCircle2, Clock, FileText, Home, Info, Layers3, Megaphone, MessageSquare, PackageCheck, Save, ShieldCheck, User as UserIcon, UsersRound, XCircle } from 'lucide-react'
 import ccdLogo from './assets/ccd-logo.png'
 import davaoCitySeal from './assets/davao-city-seal.png'
-import { allLeaveKinds, documentKinds, facilities, messageAttachmentCache, studentRequestKinds, type Message, type MessageAttachment, type PortalRequest, type RequestKind, type Role, type User } from './portalData'
+import { allLeaveKinds, documentKinds, facilities, studentRequestKinds, type Message, type MessageAttachment, type PortalRequest, type RequestKind, type Role, type User } from './portalData'
 
 export const notificationItems = [
   { id: 'tor-approved', kind: 'approval', title: 'TOR Request Approved', body: 'Your TOR request (DR-2026-001) has been approved. Please pick it up at Registrar Window 3.', date: '5/15/2026, 6:11:00 PM', age: '18d ago', read: false, icon: CheckCircle2, tone: 'bg-emerald-100 text-emerald-900' },
@@ -330,18 +330,7 @@ export function canPrintAttachment(attachment?: MessageAttachment) {
 export function getMessageAttachmentData(message: Message) {
   if (!message.attachment) return undefined
   if (message.attachment.dataUrl) return message.attachment
-  return messageAttachmentCache.get(message.id)
-}
-
-export function stripAttachmentDataForStorage(message: Message) {
-  if (!message.attachment) return message
-  return {
-    ...message,
-    attachment: {
-      ...message.attachment,
-      dataUrl: '',
-    },
-  }
+  return undefined
 }
 
 export function getRegistrarRequestPrintHtml(request: PortalRequest) {

@@ -39,8 +39,9 @@ import HrDashboard from './HrDashboard'
 import RegistrarDashboard from './RegistrarDashboard'
 import SupplyDashboard from './SupplyDashboard'
 import SystemAdminDashboard from './SystemAdminDashboard'
-import { documentKinds, facilities, initialAnnouncements, initialCategories, initialInventory, initialMessages, initialRequests, initialStockMovements, initialSuppliers, leaveKinds, messageAttachmentCache, roleMeta, storageKeys, type Announcement, type Message, type MessageAttachment, type PortalRequest, type RequestKind, type Role, type Status, type StockMovement, type SupplierInfo, type SupplyCategory, type SupplyItem, type User } from './portalData'
-import { canPrintAttachment, formatDate, formatFileSize, formatProgramWithMajor, formatShortDate, getAttendeeCount, getCivilServiceLeaveLabel, getCivilServiceLeaveTypes, getCopiesForRequest, getCounts, getDateDuration, getDocumentTitle, getExitClearanceDocumentOptions, getExitClearanceOffices, getExitClearanceReferenceNumber, getFacilityPrintVenue, getFacilityReferenceNumber, getFacilityType, getLeaveDateRange, getLeaveReferenceNumber, getLeaveTypeLabel, getLeaveTypeRows, getMessageAttachmentData, getNavItems, getRegistrarReferenceNumber, getRegistrarRequestLabel, getSupplyItems, getTopFacilities, getVisibleRequests, hasFacilityConflict, isLeaveApplication, notificationItems, printDocumentRequestForm, printFacilityBookingForm, printLeaveApplicationForm, printMessageAttachment, stripAttachmentDataForStorage } from './portalHelpers'
+import { documentKinds, facilities, initialAnnouncements, initialCategories, initialInventory, initialMessages, initialRequests, initialStockMovements, initialSuppliers, leaveKinds, roleMeta, storageKeys, type Announcement, type Message, type MessageAttachment, type PortalRequest, type RequestKind, type Role, type Status, type StockMovement, type SupplierInfo, type SupplyCategory, type SupplyItem, type User } from './portalData'
+import { canPrintAttachment, formatDate, formatFileSize, formatProgramWithMajor, formatShortDate, getAttendeeCount, getCivilServiceLeaveLabel, getCivilServiceLeaveTypes, getCopiesForRequest, getCounts, getDateDuration, getDocumentTitle, getExitClearanceDocumentOptions, getExitClearanceOffices, getExitClearanceReferenceNumber, getFacilityPrintVenue, getFacilityReferenceNumber, getFacilityType, getLeaveDateRange, getLeaveReferenceNumber, getLeaveTypeLabel, getLeaveTypeRows, getMessageAttachmentData, getNavItems, getRegistrarReferenceNumber, getRegistrarRequestLabel, getSupplyItems, getTopFacilities, getVisibleRequests, hasFacilityConflict, isLeaveApplication, notificationItems, printDocumentRequestForm, printFacilityBookingForm, printLeaveApplicationForm, printMessageAttachment } from './portalHelpers'
+import { loadMessageAttachment, saveMessageAttachment, stripMessageAttachmentData } from './portalAttachmentStorage'
 import { readStored, useAuth } from './portalAuth'
 import { ActionCard, AnnouncementsPanel, Avatar, InfoCard, MetricCard, NotificationsDropdown, PageIntro, ProfileDropdown, ProfileField, StatusPill } from './portalComponents'
 import StatusBreakdownPanel from './StatusBreakdownPanel'
@@ -117,7 +118,35 @@ export function Dashboard() {
   }, [requestList])
 
   useEffect(() => {
-    localStorage.setItem(storageKeys.messages, JSON.stringify(messageList.map(stripAttachmentDataForStorage)))
+    localStorage.setItem(storageKeys.messages, JSON.stringify(messageList.map(stripMessageAttachmentData)))
+    messageList.forEach((message) => {
+      if (message.attachment?.dataUrl) void saveMessageAttachment(message.id, message.attachment).catch(() => undefined)
+    })
+  }, [messageList])
+
+  useEffect(() => {
+    const missingAttachments = messageList.filter((message) => message.attachment && !message.attachment.dataUrl)
+    if (!missingAttachments.length) return undefined
+
+    let cancelled = false
+    const hydrateAttachments = async () => {
+      const loaded = await Promise.all(missingAttachments.map(async (message) => ({
+        attachment: await loadMessageAttachment(message.id).catch(() => undefined),
+        id: message.id,
+      })))
+      if (cancelled) return
+      const attachmentMap = new Map(loaded.filter((item) => item.attachment).map((item) => [item.id, item.attachment!]))
+      if (!attachmentMap.size) return
+      setMessageList((current) => current.map((message) => {
+        const attachment = attachmentMap.get(message.id)
+        return attachment ? { ...message, attachment } : message
+      }))
+    }
+
+    void hydrateAttachments()
+    return () => {
+      cancelled = true
+    }
   }, [messageList])
 
   useEffect(() => {
@@ -148,6 +177,7 @@ export function Dashboard() {
     channel.onmessage = (event: MessageEvent<Message>) => {
       const incoming = event.data
       if (!incoming?.id) return
+      if (incoming.attachment?.dataUrl) void saveMessageAttachment(incoming.id, incoming.attachment).catch(() => undefined)
       setMessageList((current) => current.some((message) => message.id === incoming.id) ? current : [...current, incoming])
     }
     return () => channel.close()
@@ -204,7 +234,7 @@ export function Dashboard() {
   const sendMessage = (requestId: string, body: string, attachment?: MessageAttachment) => {
     if (!body.trim() && !attachment) return
     const messageId = `MSG-${Date.now()}`
-    if (attachment) messageAttachmentCache.set(messageId, attachment)
+    if (attachment) void saveMessageAttachment(messageId, attachment).catch(() => undefined)
     const newMessage: Message = {
       id: messageId,
       requestId,
@@ -212,7 +242,7 @@ export function Dashboard() {
       senderName: user.name,
       body: body.trim(),
       sentAt: new Date().toLocaleString(),
-      attachment: attachment ? { ...attachment, dataUrl: '' } : undefined,
+      attachment,
     }
     setMessageList((current) => [...current, newMessage])
     if ('BroadcastChannel' in window) {
